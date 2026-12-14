@@ -136,7 +136,7 @@ tr:last-child td{border-bottom:0}
 </section>
 
 <section class="page" id="p-data">
-  <div class="dh"><h1>數據</h1><span id="upd" class="num"></span></div>
+  <div class="dh"><h1>數據 <span>v2.1</span></h1><span id="upd" class="num"></span></div>
   <div id="dv"><div class="empty">資料讀取中…</div></div>
 </section>
 
@@ -478,6 +478,45 @@ setInterval(()=>{if(bars.length){track();renderMkt()}},1000);
   setInterval(()=>{const last=bars[bars.length-1];if(last&&Date.now()>last.t+M5+3000)poll()},5000);
 })();
 }
+</script>
+<script>
+(() => {
+  if (location.protocol !== 'https:') return;
+  const source = doc => Array.from(doc.querySelectorAll('style,script,.dh h1'), el => el.textContent).join('\n');
+  const current = source(document);
+  let busy = false, last = -Infinity;
+  async function check() {
+    if (document.hidden || busy || performance.now() - last < 5000) return;
+    busy = true;
+    last = performance.now();
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 10000);
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('_update', Date.now());
+      const response = await fetch(url, {cache:'no-store', signal:stop.signal, redirect:'error'});
+      if (!response.ok) return;
+      const html = await response.text();
+      if (!html.includes('</html>')) return;
+      const next = new DOMParser().parseFromString(html, 'text/html');
+      if (next.title !== document.title || !next.querySelector('#p-mkt') ||
+          !next.querySelector('#p-data') || !next.scripts.length ||
+          source(next) === current || document.hidden) return;
+      const key = 'gold-last-upgrade';
+      if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+      location.replace(url.href);
+    } catch (_) {
+      // Keep the current app usable offline or when storage is unavailable.
+    } finally {
+      clearTimeout(timer);
+      busy = false;
+    }
+  }
+  window.addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 300000);
+})();
 </script>
 </body>
 </html>
